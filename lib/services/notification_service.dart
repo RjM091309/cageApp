@@ -1,31 +1,18 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
-
 import '../constants/api_config.dart';
 import '../models/types.dart';
-import 'auth_service.dart';
+import 'api_client.dart';
 import 'system_notification_stub.dart' if (dart.library.io) 'system_notification_io.dart' as system_notification;
 
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
-  Future<Map<String, String>> _authHeaders() async {
-    final token = await AuthService.instance.getToken();
-    final headers = <String, String>{};
-    if (token != null && token.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $token';
-    }
-    return headers;
-  }
-
   /// Fetches notifications with pagination. Returns (list, total). Read state is per user (requires auth).
   Future<({List<NotificationItem> list, int total})> fetchNotifications({int limit = 20, int offset = 0}) async {
     try {
-      final headers = await _authHeaders();
-      final uri = Uri.parse(notificationsApiUrlWithPagination(limit: limit, offset: offset));
-      final res = await http.get(uri, headers: headers);
+      final res = await ApiClient.get(notificationsApiUrlWithPagination(limit: limit, offset: offset));
       if (res.statusCode == 401) return (list: <NotificationItem>[], total: 0);
       if (res.statusCode != 200) return (list: <NotificationItem>[], total: 0);
       final json = _parseJson(res.body);
@@ -59,8 +46,7 @@ class NotificationService {
   /// Clears this user's read state (DELETE /api/notifications). Requires auth.
   Future<bool> clearAll() async {
     try {
-      final headers = await _authHeaders();
-      final res = await http.delete(Uri.parse(notificationsApiUrl), headers: headers);
+      final res = await ApiClient.delete(notificationsApiUrl);
       return res.statusCode >= 200 && res.statusCode < 300;
     } catch (_) {
       return false;
@@ -70,10 +56,9 @@ class NotificationService {
   /// Create one notification (POST /api/notifications). Calls [onNotificationsChanged] on success.
   Future<bool> createNotification({required String title, required String message, String type = 'info'}) async {
     try {
-      final res = await http.post(
-        Uri.parse(notificationsApiUrl),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'title': title, 'message': message, 'type': type}),
+      final res = await ApiClient.post(
+        notificationsApiUrl,
+        json: {'title': title, 'message': message, 'type': type},
       );
       final ok = res.statusCode >= 200 && res.statusCode < 300;
       if (ok) {
@@ -89,8 +74,7 @@ class NotificationService {
   /// Mark all visible notifications as read for this user. Requires auth.
   Future<bool> markAllAsRead() async {
     try {
-      final headers = await _authHeaders();
-      final res = await http.post(Uri.parse(notificationsMarkAllReadUrl), headers: headers);
+      final res = await ApiClient.post(notificationsMarkAllReadUrl);
       final ok = res.statusCode >= 200 && res.statusCode < 300;
       if (ok) onNotificationsChanged?.call();
       return ok;
@@ -102,8 +86,7 @@ class NotificationService {
   /// Hide one notification for this user (swipe to dismiss). DELETE /api/notifications/:id. Requires auth.
   Future<bool> hideNotification(int id) async {
     try {
-      final headers = await _authHeaders();
-      final res = await http.delete(Uri.parse(notificationHideUrl(id)), headers: headers);
+      final res = await ApiClient.delete(notificationHideUrl(id));
       final ok = res.statusCode >= 200 && res.statusCode < 300;
       if (ok) onNotificationsChanged?.call();
       return ok;
@@ -115,13 +98,7 @@ class NotificationService {
   /// Mark one notification as read for this user (PATCH /api/notifications/:id). Requires auth.
   Future<bool> markAsRead(int id) async {
     try {
-      final headers = await _authHeaders();
-      headers['Content-Type'] = 'application/json';
-      final res = await http.patch(
-        Uri.parse(notificationMarkReadUrl(id)),
-        headers: headers,
-        body: jsonEncode({'read': true}),
-      );
+      final res = await ApiClient.patch(notificationMarkReadUrl(id), json: {'read': true});
       final ok = res.statusCode >= 200 && res.statusCode < 300;
       if (ok) onNotificationsChanged?.call();
       return ok;

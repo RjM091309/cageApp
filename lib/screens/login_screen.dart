@@ -39,7 +39,9 @@ class _LoginScreenState extends State<LoginScreen> {
     final fingerprintOn = await AuthService.instance.getFingerprintEnabled();
     final username = await AuthService.instance.getSavedUsername();
     final password = await AuthService.instance.getSavedPassword();
-    final hasSavedLogin = remember && username.isNotEmpty && password.isNotEmpty;
+    // On web only the username is remembered (the password is never saved there).
+    final rememberedUser = remember && username.isNotEmpty;
+    final hasSavedLogin = rememberedUser && password.isNotEmpty;
     // Use both checks: some devices report empty getAvailableBiometrics() even when
     // fingerprint is set up for lock screen; isDeviceSupported() helps on those.
     final hasEnrolled = await BiometricService.instance.hasBiometricEnrolled();
@@ -47,7 +49,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final hasBiometric = hasEnrolled || deviceSupported;
     if (!mounted) return;
     setState(() {
-      _rememberMe = hasSavedLogin;
+      _rememberMe = rememberedUser;
       _useFingerprint = fingerprintOn && hasBiometric;
       // Show fingerprint button when we have saved login and device supports biometric.
       _fingerprintEnabled = hasBiometric && hasSavedLogin;
@@ -105,7 +107,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       await AuthService.instance.clearRememberMe();
       setState(() {
-        _errorMessage = user == null ? l10n.errorInvalidCredentials : l10n.errorAdminOnlyAccess;
+        _errorMessage = (user == null && !AuthService.instance.lastLoginForbidden)
+            ? l10n.errorInvalidCredentials
+            : l10n.errorAdminOnlyAccess;
         _loading = false;
         _fingerprintEnabled = false;
       });
@@ -146,8 +150,12 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       widget.onLoginSuccess();
     } else {
+      final l10n = AppLocalizations.of(context);
       setState(() {
-        _errorMessage = AppLocalizations.of(context).errorInvalidCredentials;
+        // The server now refuses non-admin accounts itself (HTTP 403).
+        _errorMessage = AuthService.instance.lastLoginForbidden
+            ? l10n.errorAdminOnlyAccess
+            : l10n.errorInvalidCredentials;
         _loading = false;
       });
     }

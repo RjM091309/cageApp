@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:http/http.dart' as http;
 
 import '../constants/api_config.dart';
+import 'api_client.dart';
 
 /// Checks server connectivity periodically and exposes [isOnlineStream].
 /// Used by the layout header to show Live vs Offline.
@@ -37,8 +37,7 @@ class ServerStatusService {
 
   Future<void> _runCheck() async {
     try {
-      final uri = Uri.parse(realtimeApiUrl);
-      final res = await http.get(uri).timeout(_requestTimeout);
+      final res = await ApiClient.get(realtimeApiUrl, timeout: _requestTimeout);
       final online = res.statusCode >= 200 && res.statusCode < 500;
       _emit(online);
     } catch (_) {

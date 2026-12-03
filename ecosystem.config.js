@@ -36,6 +36,8 @@ module.exports = {
       max_restarts: 10,
       min_uptime: '5s',
       env: {
+        // Local only: nginx serves it to the outside over HTTPS (deploy/nginx-cageapp.conf).
+        HOST: '127.0.0.1',
         PORT: String(PORT),
         PREFERRED_PORT: String(PREFERRED_PORT),
       },

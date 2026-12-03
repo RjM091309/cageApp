@@ -28,8 +28,6 @@ String notificationMarkReadUrl(int id) => '$apiBaseUrl/api/notifications/$id';
 
 String notificationHideUrl(int id) => '$apiBaseUrl/api/notifications/$id';
 
-String get socketUrl => apiBaseUrl;
-
 String dailySettlementApiUrl({required String startDate, required String endDate}) =>
     '$apiBaseUrl/api/daily-settlement?start_date=$startDate&end_date=$endDate';
 

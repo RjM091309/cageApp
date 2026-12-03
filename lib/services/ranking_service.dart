@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
+import 'api_client.dart';
 
 import '../constants/api_config.dart';
 import '../models/types.dart';
@@ -24,7 +24,7 @@ class RankingService {
   Future<RankingPageResult> fetch({int? year, int? month, int limit = _pageSize, int offset = 0}) async {
     try {
       final url = rankingApiUrl(year: year, month: month, limit: limit, offset: offset);
-      final res = await http.get(Uri.parse(url));
+      final res = await ApiClient.get(url);
       if (res.statusCode != 200) return const RankingPageResult(list: [], total: 0);
       final json = _parseJson(res.body);
       if (json == null || json['success'] != true) return const RankingPageResult(list: [], total: 0);

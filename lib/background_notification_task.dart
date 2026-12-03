@@ -2,26 +2,30 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'constants/api_config.dart';
+import 'services/auth_service.dart' show backgroundAuthTokenKey;
 
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
     WidgetsFlutterBinding.ensureInitialized();
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-      final headers = <String, String>{};
-      if (token != null && token.isNotEmpty) {
-        headers['Authorization'] = 'Bearer $token';
+      // The token is written to encrypted secure storage on login and deleted on logout.
+      const storage = FlutterSecureStorage();
+      final token = await storage.read(key: backgroundAuthTokenKey);
+      if (token == null || token.isEmpty) return true; // not logged in: nothing to check
+      final res = await http
+          .get(Uri.parse(notificationsApiUrl), headers: {'Authorization': 'Bearer $token'})
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 401) {
+        // Token expired or revoked: stop using it until the next login.
+        await storage.delete(key: backgroundAuthTokenKey);
+        return true;
       }
-      final res = await http.get(Uri.parse(notificationsApiUrl), headers: headers).timeout(
-            const Duration(seconds: 10),
-          );
       if (res.statusCode != 200) return true;
       final json = jsonDecode(res.body) as Map<String, dynamic>?;
       final list = json?['notifications'] as List<dynamic>?;

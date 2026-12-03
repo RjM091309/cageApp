@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -185,10 +187,22 @@ class _AuthGateState extends State<_AuthGate> {
     });
   }
 
+  StreamSubscription<void>? _sessionExpiredSub;
+
   @override
   void initState() {
     super.initState();
+    // Server rejected our token (expired / revoked / not admin): back to the login screen.
+    _sessionExpiredSub = AuthService.instance.onSessionExpired.listen((_) {
+      if (mounted && _isLoggedIn) setState(() => _isLoggedIn = false);
+    });
     _checkAuth();
+  }
+
+  @override
+  void dispose() {
+    _sessionExpiredSub?.cancel();
+    super.dispose();
   }
 
   void _onLoginSuccess() {
